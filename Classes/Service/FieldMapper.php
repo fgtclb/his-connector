@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FGTCLB\HisConnector\Service;
 
+use FGTCLB\HisClientFacade\Exception\IncompleteResponseException;
+use FGTCLB\HisClientFacade\Model\PartialEntityInterface;
 use FGTCLB\HisConnector\Configuration\FieldMapping;
 use FGTCLB\HisConnector\Configuration\SourceExpression;
 use FGTCLB\HisConnector\Configuration\ValueMapping;
@@ -40,10 +42,12 @@ final readonly class FieldMapper
 
     /**
      * @param array<string, mixed> $availableVariables
+     * @throws IncompleteResponseException If the mapping uses data HIS failed to send
      */
     public function applyFieldMapping(FieldMapping $fieldMapping, array $availableVariables): mixed
     {
         if ($fieldMapping->sourceField instanceof SourceExpression) {
+            $this->assertExpressionUsesAvailableProperties($fieldMapping, $fieldMapping->sourceField, $availableVariables);
             try {
                 $sourceValue = $this->expressionLanguage->evaluate($fieldMapping->sourceField->sourceExpression, $availableVariables);
             } catch (SyntaxError $e) {
@@ -54,6 +58,8 @@ final readonly class FieldMapper
                     $fieldMapping->sourceField->sourceExpression,
                     $e->getMessage(),
                 ), 1788341861, $e);
+            } catch (IncompleteResponseException $e) {
+                throw $e;
             } catch (\Exception $e) {
                 throw new FieldMappingException(sprintf(
                     'Unable to map "%s.%s" with expression "%s": %s',
@@ -73,20 +79,58 @@ final readonly class FieldMapper
             ), 1788341863);
         } else {
             $sourceValue = $availableVariables[$fieldMapping->sourceField->variableName];
-            if ($fieldMapping->sourceField->accessorPath !== []) {
+            foreach ($fieldMapping->sourceField->accessorPath as $property) {
                 if (!is_object($sourceValue) && !is_array($sourceValue)) {
                     $sourceValue = null;
-                } else {
-                    try {
-                        $sourceValue = $this->propertyAccessor->getValue($sourceValue, implode('?.', $fieldMapping->sourceField->accessorPath));
-                    } catch (PropertyAccessExceptionInterface $e) {
-                        // Due to the ?. operator, this is an edge case
-                        $sourceValue = null;
-                    }
+                    break;
+                }
+                if ($sourceValue instanceof PartialEntityInterface && in_array($property, $sourceValue->getUnavailableProperties(), true)) {
+                    throw new IncompleteResponseException(sprintf(
+                        'Unable to map "%s.%s" with field "%s": property "%s" is unavailable',
+                        $fieldMapping->tableName,
+                        $fieldMapping->fieldName,
+                        $fieldMapping->sourceField->sourceField,
+                        $property,
+                    ), 1797429304);
+                }
+                try {
+                    $sourceValue = $this->propertyAccessor->getValue($sourceValue, $property);
+                } catch (PropertyAccessExceptionInterface $e) {
+                    $sourceValue = null;
+                    break;
                 }
             }
         }
         return $this->applyValueMapping($sourceValue, $fieldMapping);
+    }
+
+    /**
+     * Expressions cannot be inspected while they are evaluated, so this only
+     * detects direct access to an unavailable property of a variable, such as
+     * "orgUnit.parent" or "person?.academicdegree".
+     *
+     * @param array<string, mixed> $availableVariables
+     */
+    private function assertExpressionUsesAvailableProperties(FieldMapping $fieldMapping, SourceExpression $sourceExpression, array $availableVariables): void
+    {
+        foreach ($availableVariables as $variableName => $variable) {
+            if (!$variable instanceof PartialEntityInterface) {
+                continue;
+            }
+            foreach ($variable->getUnavailableProperties() as $property) {
+                $pattern = '/(?<![\\w.$])' . preg_quote($variableName, '/') . '\\s*\\??\\.\\s*' . preg_quote($property, '/') . '\\b/';
+                if (preg_match($pattern, $sourceExpression->sourceExpression) === 1) {
+                    throw new IncompleteResponseException(sprintf(
+                        'Unable to map "%s.%s" with expression "%s": property "%s.%s" is unavailable',
+                        $fieldMapping->tableName,
+                        $fieldMapping->fieldName,
+                        $sourceExpression->sourceExpression,
+                        $variableName,
+                        $property,
+                    ), 1797429305);
+                }
+            }
+        }
     }
 
     private function applyValueMapping(mixed $sourceValue, FieldMapping $fieldMapping): mixed

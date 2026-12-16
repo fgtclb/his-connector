@@ -6,11 +6,18 @@ namespace FGTCLB\HisConnector\Tests\Unit\Service;
 
 use FGTCLB\HisClientFacade\Collection\AccountCollection;
 use FGTCLB\HisClientFacade\Collection\ContactDetailsCollection;
+use FGTCLB\HisClientFacade\Collection\EmailAddressCollection;
+use FGTCLB\HisClientFacade\Collection\HyperlinkCollection;
+use FGTCLB\HisClientFacade\Collection\MessengerCollection;
 use FGTCLB\HisClientFacade\Collection\PersonAttributeCollection;
 use FGTCLB\HisClientFacade\Collection\PersonFunctionCollection;
 use FGTCLB\HisClientFacade\Collection\PersonPictureCollection;
+use FGTCLB\HisClientFacade\Collection\PhoneNumberCollection;
+use FGTCLB\HisClientFacade\Exception\IncompleteResponseException;
+use FGTCLB\HisClientFacade\Model\OrgUnit;
 use FGTCLB\HisClientFacade\Model\Person;
 use FGTCLB\HisClientFacade\Model\PersonalData;
+use FGTCLB\HisClientFacade\Model\PersonFunction;
 use FGTCLB\HisConnector\Configuration\FieldMapping;
 use FGTCLB\HisConnector\Exception\FieldMappingException;
 use FGTCLB\HisConnector\Service\FieldMapper;
@@ -195,5 +202,88 @@ final class FieldMapperTest extends AbstractHisConnectorTestCase
         $this->expectExceptionCode($expectedExceptionCode);
         $subject = new FieldMapper();
         $subject->applyFieldMapping(FieldMapping::fromConfig($config, 'some_table', 'some_field'), $availableVariables);
+    }
+
+    /**
+     * @return array<string, array{config: array<string, string>, expectedResult: string|null, expectedExceptionCode: int|null}>
+     */
+    public static function applyFieldMappingWithUnavailablePropertyDataProvider(): array
+    {
+        return [
+            'field with unavailable property' => [
+                'config' => ['sourceField' => 'orgUnit.parent'],
+                'expectedResult' => null,
+                'expectedExceptionCode' => 1797429304,
+            ],
+            'field with property of unavailable property' => [
+                'config' => ['sourceField' => 'orgUnit.parent.displayText'],
+                'expectedResult' => null,
+                'expectedExceptionCode' => 1797429304,
+            ],
+            'field with nested unavailable property' => [
+                'config' => ['sourceField' => 'personFunction.orgUnit.parent'],
+                'expectedResult' => null,
+                'expectedExceptionCode' => 1797429304,
+            ],
+            'expression with unavailable property' => [
+                'config' => ['sourceExpression' => 'orgUnit?.parent?.displayText ?? "none"'],
+                'expectedResult' => null,
+                'expectedExceptionCode' => 1797429305,
+            ],
+            'field with available property of partial entity' => [
+                'config' => ['sourceField' => 'orgUnit.displayText'],
+                'expectedResult' => 'Institute',
+                'expectedExceptionCode' => null,
+            ],
+            'field with available parent' => [
+                'config' => ['sourceField' => 'completeUnit.parent.displayText'],
+                'expectedResult' => 'University',
+                'expectedExceptionCode' => null,
+            ],
+            'expression with available parent' => [
+                'config' => ['sourceExpression' => 'completeUnit.parent.displayText'],
+                'expectedResult' => 'University',
+                'expectedExceptionCode' => null,
+            ],
+            'expression with property of the same name on another object' => [
+                'config' => ['sourceExpression' => 'completeUnit.parent.parent ?? "none"'],
+                'expectedResult' => 'none',
+                'expectedExceptionCode' => null,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $config
+     */
+    #[Test]
+    #[DataProvider('applyFieldMappingWithUnavailablePropertyDataProvider')]
+    public function applyFieldMappingWithUnavailableProperty(array $config, ?string $expectedResult, ?int $expectedExceptionCode): void
+    {
+        $university = new OrgUnit(1, 'University', '', '', '', null, null, null);
+        $institute = new OrgUnit(20, 'Institute', '', '', '', null, null, null, parentUnavailable: true);
+        $availableVariables = [
+            'orgUnit' => $institute,
+            'completeUnit' => new OrgUnit(10, 'Faculty', '', '', '', $university, null, null),
+            'personFunction' => new PersonFunction(
+                id: 789,
+                orgUnit: $institute,
+                type: null,
+                room: null,
+                postAddress: null,
+                emailAddresses: EmailAddressCollection::fromArray([]),
+                phoneNumbers: PhoneNumberCollection::fromArray([]),
+                hyperlinks: HyperlinkCollection::fromArray([]),
+                messengers: MessengerCollection::fromArray([]),
+                validFrom: null,
+                validTo: null,
+            ),
+        ];
+        if ($expectedExceptionCode !== null) {
+            $this->expectException(IncompleteResponseException::class);
+            $this->expectExceptionCode($expectedExceptionCode);
+        }
+        $subject = new FieldMapper();
+        $this->assertSame($expectedResult, $subject->applyFieldMapping(FieldMapping::fromConfig($config, 'some_table', 'some_field'), $availableVariables));
     }
 }

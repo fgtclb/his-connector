@@ -1,0 +1,4 @@
+"fe_users"
+,"uid","pid","title","first_name","hisconnector_identifier","deleted"
+,1,1,"Dr.","Updated","person-456",0
+,2,1,"stale title","stale first name","person-999",1

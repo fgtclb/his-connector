@@ -8,6 +8,7 @@ use FGTCLB\HisConnector\Configuration\SyncStrategy;
 use FGTCLB\HisConnector\Event\AfterSyncRecordsProcessedEvent;
 use FGTCLB\HisConnector\Sync\SyncRecord;
 use FGTCLB\HisConnector\Sync\SyncRelatedRecords;
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
@@ -40,6 +41,7 @@ final readonly class RemoveDeletedRecordsEventListener
     public function __construct(
         private ConnectionPool $connectionPool,
         private TcaSchemaFactory $tcaSchemaFactory,
+        private LoggerInterface $logger,
     ) {}
 
     public function __invoke(AfterSyncRecordsProcessedEvent $event): void
@@ -47,6 +49,16 @@ final readonly class RemoveDeletedRecordsEventListener
         $syncStrategy = $event->syncConfiguration->syncStrategy;
         if ($syncStrategy == SyncStrategy::KeepDeleted) {
             return;
+        }
+        foreach ($event->syncedRecords as $syncedRecord) {
+            if ($syncedRecord->isIncompleteIncludingRelatedRecords()) {
+                // Records missing from an incomplete import may still exist in HIS
+                $this->logger->warning('Skipped the "{strategy}" sync strategy for "{configuration}", because HIS failed to send some data.', [
+                    'strategy' => $syncStrategy->value,
+                    'configuration' => $event->syncConfiguration->name,
+                ]);
+                return;
+            }
         }
         $keepRecords = [];
         foreach ($event->syncedRecords as $syncedRecord) {

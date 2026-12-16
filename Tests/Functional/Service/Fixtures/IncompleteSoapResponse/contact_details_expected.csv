@@ -1,0 +1,5 @@
+"fe_users"
+,"uid","pid","first_name","email","telephone","hisconnector_identifier","deleted"
+,1,1,"Updated","old@example.org","123","person-456",0
+,2,1,"stale first name","","","person-999",1
+,3,1,"Updated","new@example.org","none","person-457",0

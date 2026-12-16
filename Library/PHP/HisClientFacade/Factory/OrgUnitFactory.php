@@ -12,7 +12,11 @@ readonly class OrgUnitFactory
 {
     public function __construct(private DateTimeConverter $dateTimeConverter) {}
 
-    public function create(\FGTCLB\HisClient\OrgUnitService\Struct\OrgUnit $orgUnit, ?OrgUnit $parent): OrgUnit
+    /**
+     * @param bool $parentUnavailable HIS failed to send the parent, so a missing
+     *                                $parent does not mean that there is none
+     */
+    public function create(\FGTCLB\HisClient\OrgUnitService\Struct\OrgUnit $orgUnit, ?OrgUnit $parent, bool $parentUnavailable = false): OrgUnit
     {
         if ($orgUnit->getLid() === null) {
             throw new Exception('OrgUnits must have a longliving id.', 1786547730);
@@ -25,7 +29,8 @@ readonly class OrgUnitFactory
             uniquename: $orgUnit->getUniquename() ?? '',
             parent: $parent,
             validFrom: $this->dateTimeConverter->convert($orgUnit->getValidFrom()),
-            validTo: $this->dateTimeConverter->convert($orgUnit->getValidTo())
+            validTo: $this->dateTimeConverter->convert($orgUnit->getValidTo()),
+            parentUnavailable: $parentUnavailable,
         );
     }
 }

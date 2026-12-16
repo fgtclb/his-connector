@@ -29,6 +29,11 @@ final readonly class PersonFunction implements EntityInterface, ValidityAwareEnt
 
     public function getIdentifier(): string
     {
-        return sprintf('personFunction-%d', $this->id);
+        return self::identifierForId($this->id);
+    }
+
+    public static function identifierForId(int $id): string
+    {
+        return sprintf('personFunction-%d', $id);
     }
 }
