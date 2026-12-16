@@ -1,0 +1,16 @@
+"pages"
+,"uid","pid","title","sorting","deleted","perms_everybody","slug","doktype"
+,1,0,"Import",128,0,15,"/",254
+"be_users"
+,"uid","pid","tstamp","username","password","admin","disable","starttime","endtime","options","crdate","workspace_perms","deleted","TSconfig","lastlogin","workspace_id"
+,1,0,1366642540,"admin","$1$tCrlLajZ$C0sikFQQ3SWaFAZ1Me0Z/1",1,0,0,0,0,1366642540,1,0,,1371033743,0
+"fe_users"
+,"uid","pid","title","first_name","email","telephone","company","usergroup","hisconnector_identifier","deleted","disable"
+,1,1,"initial title","initial first name","old@example.org","123","Old Company","1","person-456",0,0
+,2,1,"stale title","stale first name","","","","","person-999",0,0
+"fe_groups"
+,"uid","pid","title","subgroup","hisconnector_identifier","deleted","hidden"
+,1,1,"initial function","","personFunction-789",0,0
+,2,1,"initial faculty","3","orgUnit-10",0,0
+,3,1,"initial university","","orgUnit-1",0,0
+,4,1,"stale group","","personFunction-999",0,0

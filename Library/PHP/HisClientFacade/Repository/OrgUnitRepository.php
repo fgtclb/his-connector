@@ -10,8 +10,12 @@ use FGTCLB\HisClient\OrgUnitService\Struct\GetOrgunitLidResponse;
 use FGTCLB\HisClient\OrgUnitService\Struct\GetOrgunitWithChildren;
 use FGTCLB\HisClient\OrgUnitService\Struct\GetOrgunitWithChildrenResponse;
 use FGTCLB\HisClientFacade\Exception\Exception;
+use FGTCLB\HisClientFacade\Exception\IncompleteResponseException;
 use FGTCLB\HisClientFacade\Factory\OrgUnitFactory;
 use FGTCLB\HisClientFacade\Model\OrgUnit;
+use FGTCLB\HisClientFacade\Soap\OptionalSoapResponse;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 
@@ -31,6 +35,7 @@ readonly class OrgUnitRepository implements RepositoryInterface
         private OrgUnitFactory $orgUnitFactory,
         #[Autowire(service: 'cache.runtime')]
         private readonly FrontendInterface $cache,
+        private LoggerInterface $logger = new NullLogger(),
     ) {}
 
     public function findByLonglivingId(int $lid): ?OrgUnit
@@ -51,10 +56,17 @@ readonly class OrgUnitRepository implements RepositoryInterface
                 $this->cache->set($cacheIdentifier, null);
                 return null;
             }
-            $parent = $orgUnitResponse->getOrgunit()->getParentId() !== null
-                ? $this->findById($orgUnitResponse->getOrgunit()->getParentId())
-                : null;
-            $orgUnit = $this->orgUnitFactory->create($orgUnitResponse->getOrgunit(), $parent);
+            $parent = null;
+            $parentUnavailable = false;
+            $parentId = $orgUnitResponse->getOrgunit()->getParentId();
+            if ($parentId !== null) {
+                try {
+                    $parent = $this->findByLonglivingId($this->findLonglivingId($parentId));
+                } catch (IncompleteResponseException) {
+                    $parentUnavailable = true;
+                }
+            }
+            $orgUnit = $this->orgUnitFactory->create($orgUnitResponse->getOrgunit(), $parent, $parentUnavailable);
             $this->cache->set($cacheIdentifier, $orgUnit);
 
             // We already know id=>lid connection, so it can be added to the cache for future
@@ -89,26 +101,47 @@ readonly class OrgUnitRepository implements RepositoryInterface
         return $this->cache->get($cacheIdentifier);
     }
 
+    /**
+     * Returns null if the unit does not exist, or if HIS failed to send
+     * its longliving id.
+     */
     public function findById(int $id): ?OrgUnit
     {
-        // Convert id to longliving id first
+        try {
+            return $this->findByLonglivingId($this->findLonglivingId($id));
+        } catch (IncompleteResponseException) {
+            return null;
+        }
+    }
+
+    /**
+     * @throws IncompleteResponseException If HIS failed to send the longliving id
+     */
+    private function findLonglivingId(int $id): int
+    {
         $cacheIdentifier = $this->generateCacheIdentifierForId2Lid($id);
         if (!$this->cache->has($cacheIdentifier)) {
             try {
                 /** @var GetOrgunitLidResponse */
                 $lidResponse = $this->orgUnitService->getOrgunitLid(new GetOrgunitLid($id));
+                $lid = $lidResponse->getLid();
             } catch (\SoapFault $e) {
-                throw new Exception(sprintf(
-                    'Unable to fetch org unit lid for "%d": %s',
-                    $id,
-                    $e->getMessage(),
-                ), 1786549983, $e);
+                if (!OptionalSoapResponse::OrgUnitLid->canSkip($e, $this->logger)) {
+                    throw new Exception(sprintf(
+                        'Unable to fetch org unit lid for "%d": %s',
+                        $id,
+                        $e->getMessage(),
+                    ), 1786549983, $e);
+                }
+                $lid = OptionalSoapResponse::OrgUnitLid;
             }
-            $this->cache->set($cacheIdentifier, $lidResponse->getLid());
+            $this->cache->set($cacheIdentifier, $lid);
         }
         $lid = $this->cache->get($cacheIdentifier);
-        // Fetch orgUnit by longliving id
-        return $this->findByLonglivingId($lid);
+        if ($lid === OptionalSoapResponse::OrgUnitLid) {
+            throw new IncompleteResponseException(sprintf('Longliving id of org unit "%d" is unavailable.', $id), 1797429303);
+        }
+        return $lid;
     }
 
     private function generateCacheIdentifierForObject(int $lid): string

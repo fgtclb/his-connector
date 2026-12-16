@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace FGTCLB\HisClientFacade\Collection;
 
+use FGTCLB\HisClientFacade\Exception\IncompleteResponseException;
 use FGTCLB\HisClientFacade\Iterator\PersonFunctionCollectionIterator;
 use FGTCLB\HisClientFacade\Model\PersonFunction;
 
 /**
- * @template-implements CollectionInterface<PersonFunction>
+ * @template-implements PartialCollectionInterface<PersonFunction>
  * @template-implements ValidityAwareCollectionInterface<PersonFunction>
  *
  * @immutable
  */
-final readonly class PersonFunctionCollection implements CollectionInterface, ValidityAwareCollectionInterface
+final readonly class PersonFunctionCollection implements PartialCollectionInterface, ValidityAwareCollectionInterface
 {
     /**
      * @var list<PersonFunction>
@@ -22,16 +23,31 @@ final readonly class PersonFunctionCollection implements CollectionInterface, Va
 
     /**
      * @param list<PersonFunction> $items
+     * @param list<string> $unavailableIdentifiers Identifiers of affiliations HIS failed to send
      */
-    public static function fromArray(array $items): self
+    public static function fromArray(array $items, array $unavailableIdentifiers = []): self
     {
-        return new self(...$items);
+        return new self($unavailableIdentifiers, ...$items);
     }
 
-    private function __construct(PersonFunction ...$items)
+    /**
+     * @param list<string> $unavailableIdentifiers
+     */
+    private function __construct(private array $unavailableIdentifiers, PersonFunction ...$items)
     {
         assert(array_is_list($items));
         $this->items = $items;
+    }
+
+    /**
+     * Unavailable affiliations are kept by slice() and the validity filters,
+     * because their range and validity are unknown.
+     *
+     * @return list<string>
+     */
+    public function getUnavailableIdentifiers(): array
+    {
+        return $this->unavailableIdentifiers;
     }
 
     /**
@@ -52,19 +68,31 @@ final readonly class PersonFunctionCollection implements CollectionInterface, Va
         return count($this->items);
     }
 
+    /**
+     * @throws IncompleteResponseException If HIS failed to send an affiliation
+     */
     public function first(): ?PersonFunction
     {
+        if ($this->unavailableIdentifiers !== []) {
+            throw new IncompleteResponseException('The first affiliation is unknown, HIS failed to send some of them.', 1797429306);
+        }
         return array_first($this->items);
     }
 
+    /**
+     * @throws IncompleteResponseException If HIS failed to send an affiliation
+     */
     public function last(): ?PersonFunction
     {
+        if ($this->unavailableIdentifiers !== []) {
+            throw new IncompleteResponseException('The last affiliation is unknown, HIS failed to send some of them.', 1797429307);
+        }
         return array_last($this->items);
     }
 
     public function slice(int $offset, ?int $length = null): self
     {
-        return self::fromArray(array_slice($this->items, $offset, $length));
+        return self::fromArray(array_slice($this->items, $offset, $length), $this->unavailableIdentifiers);
     }
 
     public function onlyValidAt(\DateTimeInterface $at): self
@@ -72,7 +100,7 @@ final readonly class PersonFunctionCollection implements CollectionInterface, Va
         return self::fromArray(array_values(array_filter(
             $this->items,
             fn(PersonFunction $personFunction) => $personFunction->isValidAt($at),
-        )));
+        )), $this->unavailableIdentifiers);
     }
 
     public function notValidAt(\DateTimeInterface $at): self
@@ -80,7 +108,7 @@ final readonly class PersonFunctionCollection implements CollectionInterface, Va
         return self::fromArray(array_values(array_filter(
             $this->items,
             fn(PersonFunction $personFunction) => !$personFunction->isValidAt($at),
-        )));
+        )), $this->unavailableIdentifiers);
     }
 
     public static function getItemType(): string

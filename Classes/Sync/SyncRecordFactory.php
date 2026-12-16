@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FGTCLB\HisConnector\Sync;
 
 use FGTCLB\HisClientFacade\Collection\CollectionInterface;
+use FGTCLB\HisClientFacade\Collection\PartialCollectionInterface;
+use FGTCLB\HisClientFacade\Exception\IncompleteResponseException;
 use FGTCLB\HisClientFacade\Model\EntityInterface;
 use FGTCLB\HisClientFacade\Model\FileEntityInterface;
 use FGTCLB\HisConnector\Configuration\FieldMapping;
@@ -34,6 +36,10 @@ final readonly class SyncRecordFactory
      * and a record already exists which sets that flag, the process will stop early and
      * return null instead of the record.
      *
+     * Fields using data HIS failed to send are left out, so that the existing
+     * values are retained. If such a field is a relation, the record is marked
+     * as incomplete, as the related records are missing from the import.
+     *
      * @param array<string, mixed> $availableVariables
      * @param array<int, array<string, array<string, array<string, int|string>>>> $insertUpdateIds
      */
@@ -62,16 +68,28 @@ final readonly class SyncRecordFactory
 
         $variableName = $this->mappingUtility->createExpressionVariableName($mappingConfig->entityClassName);
         $fields = [];
+        $incomplete = false;
+        $availableVariables[$variableName] = $syncSource;
         foreach ($mappingConfig->fields as $fieldMapping) {
+            try {
+                $sourceValue = $this->fieldMapper->applyFieldMapping($fieldMapping, $availableVariables);
+            } catch (IncompleteResponseException) {
+                $incomplete = $incomplete || $this->isRelationField($fieldMapping);
+                continue;
+            }
+            if ($sourceValue instanceof PartialCollectionInterface && $sourceValue->getUnavailableIdentifiers() !== []) {
+                $incomplete = true;
+            }
             $fields[] = $this->createField(
                 $insertUpdateId,
                 $config,
                 $fieldMapping,
-                [...$availableVariables, $variableName => $syncSource],
-                $insertUpdateIds
+                $availableVariables,
+                $insertUpdateIds,
+                $sourceValue
             );
         }
-        return $syncRecord->withFields(...$fields);
+        return $syncRecord->withFields(...$fields)->withIncomplete($incomplete);
     }
 
     /**
@@ -88,9 +106,8 @@ final readonly class SyncRecordFactory
         FieldMapping $fieldMapping,
         array $availableVariables,
         array &$insertUpdateIds,
+        mixed $sourceValue,
     ): SyncFieldInterface {
-        // Fetch raw value from source object
-        $sourceValue = $this->fieldMapper->applyFieldMapping($fieldMapping, $availableVariables);
         // Simple values don't need special treatment
         if (!$sourceValue instanceof CollectionInterface && !$sourceValue instanceof EntityInterface) {
             return new SyncField($fieldMapping->fieldName, $sourceValue);
@@ -158,7 +175,33 @@ final readonly class SyncRecordFactory
                 $relatedRecords[] = $relatedRecord;
             }
         }
+        if ($sourceValue instanceof PartialCollectionInterface && $sourceValue->getUnavailableIdentifiers() !== []) {
+            // Checked in createRecord(), which is the only caller
+            assert($config->storagePage !== null);
+            // Keep the relations to existing records of items HIS failed to send.
+            // Their fields are unknown, so they are referenced without changes.
+            foreach ($sourceValue->getUnavailableIdentifiers() as $identifier) {
+                $unavailableRecord = new SyncRecord(
+                    tableName: $subMapping->tableName,
+                    storagePage: $config->storagePage,
+                    syncIdentifier: new SyncField($subMapping->identifierField, $identifier),
+                    relation: $parentRelation,
+                    incomplete: true,
+                );
+                $existingId = $this->statusChecker->determineInsertUpdateIdFromDatabase($unavailableRecord);
+                if ($existingId !== null) {
+                    $relatedRecords[] = $unavailableRecord->withInsertUpdateId($existingId);
+                }
+            }
+        }
         return new SyncRelatedRecords($fieldMapping->fieldName, $relatedRecords);
+    }
+
+    private function isRelationField(FieldMapping $fieldMapping): bool
+    {
+        $schema = $this->tcaSchemaFactory->get($fieldMapping->tableName);
+        return !$schema->hasField($fieldMapping->fieldName)
+            || $schema->getField($fieldMapping->fieldName) instanceof RelationalFieldTypeInterface;
     }
 
     /**

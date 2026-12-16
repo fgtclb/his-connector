@@ -15,7 +15,7 @@ use FGTCLB\HisClientFacade\Collection\PersonAttributeCollection;
 use FGTCLB\HisClientFacade\Collection\PersonFunctionCollection;
 use FGTCLB\HisClientFacade\Collection\PersonPictureCollection;
 
-final readonly class Person implements EntityInterface
+final readonly class Person implements PartialEntityInterface
 {
     public function __construct(
         public int $id,
@@ -48,11 +48,18 @@ final readonly class Person implements EntityInterface
         private \Closure $fetchAccountsClosure,
         /** @var \Closure(): PersonAttributeCollection */
         private \Closure $fetchAttributesClosure,
+        /** HIS failed to send the academic degree catalogue */
+        public bool $academicDegreeUnavailable = false,
     ) {}
 
     public function getIdentifier(): string
     {
         return sprintf('person-%d', $this->id);
+    }
+
+    public function getUnavailableProperties(): array
+    {
+        return $this->academicDegreeUnavailable ? ['academicdegree'] : [];
     }
 
     public function getPersonalData(): PersonalData
@@ -63,7 +70,6 @@ final readonly class Person implements EntityInterface
 
     public function getContactDetails(): ContactDetailsCollection
     {
-        // TODO cache result? Use proper lazy object?
         return ($this->fetchContactDetailsClosure)();
     }
 
@@ -75,7 +81,6 @@ final readonly class Person implements EntityInterface
 
     public function getFunctions(): PersonFunctionCollection
     {
-        // TODO cache result? Use proper lazy object?
         return ($this->fetchFunctionsClosure)();
     }
 

@@ -1,0 +1,11 @@
+"fe_users"
+,"uid","pid","usergroup","company","hisconnector_identifier","deleted"
+,1,1,"5,1","Old Company","person-456",0
+,2,1,"","","person-999",0
+"fe_groups"
+,"uid","pid","title","hisconnector_identifier","deleted"
+,1,1,"initial function","personFunction-789",0
+,2,1,"initial faculty","orgUnit-10",0
+,3,1,"initial university","orgUnit-1",0
+,4,1,"stale group","personFunction-999",0
+,5,1,"Faculty","personFunction-790",0

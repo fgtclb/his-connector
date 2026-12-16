@@ -1,0 +1,6 @@
+"fe_groups"
+,"uid","pid","title","subgroup","hisconnector_identifier","deleted"
+,1,1,"initial function","","personFunction-789",0
+,2,1,"Faculty","3","orgUnit-10",0
+,3,1,"initial university","","orgUnit-1",0
+,4,1,"stale group","","personFunction-999",0
