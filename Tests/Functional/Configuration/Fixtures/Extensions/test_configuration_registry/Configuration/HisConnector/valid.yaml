@@ -13,3 +13,6 @@ mapping:
   - entityClassName: FGTCLB\HisClientFacade\Model\Person
     tableName: be_users
     identifierField: description
+
+  - entityClassName: FGTCLB\HisClientFacade\Model\Person
+    tableName: tx_hisconnector_missing_table
