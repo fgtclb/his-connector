@@ -8,12 +8,10 @@ use FGTCLB\HisClientFacade\Soap\SoapClientFactoryInterface;
 use FGTCLB\HisClientFacade\Soap\SoapServiceFactoryInterface;
 use FGTCLB\HisClientFacade\Soap\SoapServiceInterface;
 use FGTCLB\HisConnector\Soap\SoapServiceFactory;
-use FGTCLB\HisConnector\Tests\Functional\DependencyInjection\Fixtures\MockSoapClientFactory;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
-use TYPO3\CMS\Core\Core\Environment;
 
 return static function (
     ContainerConfigurator $configurator,
@@ -72,17 +70,7 @@ return static function (
         ]);
     $builder->registerForAutoconfiguration(RepositoryInterface::class)->addTag('hisclientfacade.repository');
 
-    if (Environment::getContext()->isTesting()) {
-        // Use mock factory that creates SOAP clients that don't actually call the SOAP service
-        // This avoids PHP warnings during testing because the SOAP objects attempt to connect to
-        // the WSDL endpoint.
-        $services->set(MockSoapClientFactory::class);
-        $services->alias(SoapClientFactoryInterface::class, MockSoapClientFactory::class);
-    } else {
-        // Use default implementation of SoapClientFactory, which injects the provided configuration
-        // options to a "real" PHP SOAP object, which will then fetch the WSDL
-        $services->alias(SoapClientFactoryInterface::class, SoapClientFactory::class);
-    }
+    $services->alias(SoapClientFactoryInterface::class, SoapClientFactory::class);
 
     // Use TYPO3-specific implementation of the SoapServiceFactory, which reads the SOAP
     // credentials from the extension configuration and relays them to the SOAP client

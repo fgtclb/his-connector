@@ -1,0 +1,5 @@
+services:
+  FGTCLB\HisConnector\Tests\Functional\DependencyInjection\Fixtures\MockSoapClientFactory: ~
+
+  FGTCLB\HisClientFacade\Soap\SoapClientFactoryInterface:
+    alias: FGTCLB\HisConnector\Tests\Functional\DependencyInjection\Fixtures\MockSoapClientFactory

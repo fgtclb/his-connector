@@ -21,6 +21,11 @@ use WsdlToPhp\PackageBase\SoapClientInterface;
 
 final class HisClientTest extends AbstractHisConnectorTestCase
 {
+    protected array $testExtensionsToLoad = [
+        'fgtclb/his-connector',
+        'typo3conf/ext/his_connector/Tests/Functional/DependencyInjection/Fixtures/Extensions/test_soap_client',
+    ];
+
     protected array $configurationToUseInTestInstance = [
         'EXTENSIONS' => [
             'his_connector' => [
