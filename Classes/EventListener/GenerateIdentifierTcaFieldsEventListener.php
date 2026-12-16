@@ -33,6 +33,14 @@ final readonly class GenerateIdentifierTcaFieldsEventListener
         }
         $tca = $event->getTca();
         foreach (array_keys($tables) as $table) {
+            if (!isset($tca[$table]['ctrl'])) {
+                // No base TCA (Configuration/TCA/<table>.php) of a loaded extension
+                // defines the table, e.g. a sample mapping for an extension that is
+                // not installed. Adding a column would create an incomplete TCA
+                // entry, and the schema migrator derives a database table from
+                // every TCA entry.
+                continue;
+            }
             $tca[$table]['columns'][MappingConfiguration::DEFAULT_IDENTIFIER_FIELD] = [
                 'label' => 'HIS Sync Identifier',
                 'config' => [
