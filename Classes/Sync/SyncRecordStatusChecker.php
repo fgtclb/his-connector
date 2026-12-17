@@ -17,7 +17,7 @@ final readonly class SyncRecordStatusChecker implements SyncRecordStatusCheckerI
 
     public function recordShouldBeSkipped(SyncRecord $syncRecord, MappingConfiguration $mappingConfig): bool
     {
-        if (!$mappingConfig->skipField) {
+        if (!$mappingConfig->skipField || $this->isRelatedToNewRecord($syncRecord)) {
             return false;
         }
         $queryBuilder = $this->getQueryBuilderForTable($syncRecord->tableName);
@@ -37,6 +37,9 @@ final readonly class SyncRecordStatusChecker implements SyncRecordStatusCheckerI
 
     public function determineInsertUpdateIdFromDatabase(SyncRecord $syncRecord): ?int
     {
+        if ($this->isRelatedToNewRecord($syncRecord)) {
+            return null;
+        }
         $queryBuilder = $this->getQueryBuilderForTable($syncRecord->tableName);
         $constraints = [];
         foreach ($syncRecord->getIdentifyingFields() as $field) {
@@ -50,6 +53,18 @@ final readonly class SyncRecordStatusChecker implements SyncRecordStatusCheckerI
             ->executeQuery()
             ->fetchAssociative();
         return $existingRecord['uid'] ?? null;
+    }
+
+    /**
+     * The parent of the record is created in this run, so the relation holds its
+     * "NEW…" placeholder and the record cannot exist yet. Comparing the
+     * placeholder with an integer column fails on PostgreSQL, and matches
+     * records without parent on MySQL and MariaDB.
+     */
+    private function isRelatedToNewRecord(SyncRecord $syncRecord): bool
+    {
+        $relationValue = $syncRecord->relation?->getValue();
+        return is_string($relationValue) && str_starts_with($relationValue, 'NEW');
     }
 
     private function getQueryBuilderForTable(string $tableName): QueryBuilder
