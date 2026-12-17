@@ -8,6 +8,7 @@ use FGTCLB\HisClientFacade\Model\EntityInterface;
 use FGTCLB\HisConnector\Configuration\ConfigurationRegistry;
 use FGTCLB\HisConnector\Configuration\InvalidSyncConfiguration;
 use FGTCLB\HisConnector\Configuration\SyncConfiguration;
+use FGTCLB\HisConnector\Configuration\SyncStrategy;
 use FGTCLB\HisConnector\Service\DataFetcher;
 use FGTCLB\HisConnector\Service\DataSynchronizer;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -100,6 +101,7 @@ final class SyncCommand extends Command
         }
         if ($syncItems instanceof EntityInterface) {
             if ($offset === 0 && ($limit ?? 1) > 0) {
+                $total = 1;
                 $syncItems = [$syncItems];
                 $output->writeln('Processing single record...');
             } else {
@@ -154,7 +156,18 @@ final class SyncCommand extends Command
             }
             $output->writeln('');
         }
-        $this->dataSynchronizer->performPostProcessing($allSyncedRecords, $config);
+        // Records missing from a partial or failed run may still exist in HIS
+        $postProcessing = $this->dataSynchronizer->performPostProcessing(
+            $allSyncedRecords,
+            $config,
+            $errors === 0 && count($syncItems) === $total,
+        );
+        if ($config->syncStrategy !== SyncStrategy::KeepDeleted && !$postProcessing->isComplete()) {
+            $output->writeln(['', sprintf(
+                'Skipped the "%s" sync strategy, because the run was limited by --offset or --limit, failed for some records or HIS failed to send related records.',
+                $config->syncStrategy->value,
+            )]);
+        }
         if ($errors > 0) {
             $output->writeln(['', sprintf('Processed: %d (%d with errors)', count($syncItems), $errors)]);
         } else {

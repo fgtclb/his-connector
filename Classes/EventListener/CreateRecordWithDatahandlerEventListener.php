@@ -6,6 +6,7 @@ namespace FGTCLB\HisConnector\EventListener;
 
 use FGTCLB\HisConnector\Event\ProcessSyncRecordEvent;
 use FGTCLB\HisConnector\Exception\SyncException;
+use FGTCLB\HisConnector\Sync\InlineRelationResolver;
 use FGTCLB\HisConnector\Sync\SyncRecord;
 use FGTCLB\HisConnector\Sync\SyncRelatedFiles;
 use FGTCLB\HisConnector\Sync\SyncRelatedRecords;
@@ -24,6 +25,10 @@ use TYPO3\CMS\Core\Utility\StringUtility;
 )]
 final readonly class CreateRecordWithDatahandlerEventListener
 {
+    public function __construct(
+        private InlineRelationResolver $inlineRelationResolver,
+    ) {}
+
     public function __invoke(ProcessSyncRecordEvent $event): void
     {
         $data = $this->serializeForDataHandler($event->syncRecord);
@@ -60,7 +65,7 @@ final readonly class CreateRecordWithDatahandlerEventListener
                 foreach ($field->getValue() as $relatedRecord) {
                     $relatedRecords[] = $this->replaceNewIds($relatedRecord, $dataHandler);
                 }
-                $fields[] = new SyncRelatedRecords($field->getName(), $relatedRecords);
+                $fields[] = $field->withRecords($relatedRecords);
             } elseif ($field instanceof SyncRelatedFiles) {
                 $relatedFiles = [];
                 foreach ($field->getValue() as $relatedFile) {
@@ -100,7 +105,17 @@ final readonly class CreateRecordWithDatahandlerEventListener
                     $relatedIds[] = $relatedRecord->insertUpdateId;
                     $data = array_replace_recursive($data, $this->serializeForDataHandler($relatedRecord));
                 }
-                // TODO delete orphaned relations if necessary
+                if ($field->inlineRelation !== null) {
+                    // Keep records linked to an existing parent, which the source did not return.
+                    // The sync strategy handles them after the import. Otherwise the DataHandler
+                    // would set the relation counter to the returned records only, while the
+                    // other records keep pointing to the parent. Returned records come first,
+                    // followed by the retained ones in their existing order.
+                    $relatedIds = array_values(array_unique([
+                        ...$relatedIds,
+                        ...$this->inlineRelationResolver->findLinkedUids($field->inlineRelation),
+                    ]));
+                }
                 $fieldValue = implode(',', $relatedIds);
             } elseif ($field instanceof SyncRelatedFiles) {
                 $fileReferenceIds = [];

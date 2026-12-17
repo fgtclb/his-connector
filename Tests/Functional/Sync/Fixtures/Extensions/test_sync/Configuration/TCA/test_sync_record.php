@@ -7,6 +7,7 @@ return [
         'tstamp' => 'tstamp',
         'crdate' => 'crdate',
         'delete' => 'deleted',
+        'sortby' => 'sorting',
         'versioningWS' => true,
         'rootLevel' => -1,
         'enablecolumns' => [
@@ -19,6 +20,21 @@ return [
         ],
     ],
     'columns' => [
+        'skip_sync' => [
+            'label' => 'Skip synchronization',
+            'config' => [
+                'type' => 'check',
+            ],
+        ],
+        'children' => [
+            'label' => 'Children',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'test_sync_record',
+                'foreign_field' => 'parentrecord',
+                'foreign_table_field' => 'parenttable',
+            ],
+        ],
         'title' => [
             'label' => 'LLL:EXT:styleguide/Resources/Private/Language/locallang.xlf:minimalTableTitleField',
             'config' => [

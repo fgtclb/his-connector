@@ -24,6 +24,7 @@ use FGTCLB\HisConnector\Configuration\MappingConfiguration;
 use FGTCLB\HisConnector\Configuration\SyncConfiguration;
 use FGTCLB\HisConnector\Exception\SyncException;
 use FGTCLB\HisConnector\Service\FieldMapper;
+use FGTCLB\HisConnector\Sync\InlineRelationResolver;
 use FGTCLB\HisConnector\Sync\SyncField;
 use FGTCLB\HisConnector\Sync\SyncFile;
 use FGTCLB\HisConnector\Sync\SyncRecord;
@@ -480,6 +481,7 @@ final class SyncRecordFactoryTest extends AbstractHisConnectorTestCase
             $this->get(TcaSchemaFactory::class),
             $this->get(MappingUtility::class),
             $this->get(FieldMapper::class),
+            $this->get(InlineRelationResolver::class),
         );
         $this->assertInstanceOf(MappingConfiguration::class, $mappingConfig);
         $this->assertEquals($expectedRecord, $subject->createRecord($source, $syncConfig, $mappingConfig, [], $initialInsertUpdateIds));
@@ -637,6 +639,7 @@ final class SyncRecordFactoryTest extends AbstractHisConnectorTestCase
             $this->get(TcaSchemaFactory::class),
             $this->get(MappingUtility::class),
             $this->get(FieldMapper::class),
+            $this->get(InlineRelationResolver::class),
         );
         $this->assertInstanceOf(MappingConfiguration::class, $mappingConfig);
         $subject->createRecord($source, $syncConfig, $mappingConfig);
