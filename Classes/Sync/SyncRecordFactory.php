@@ -28,6 +28,7 @@ final readonly class SyncRecordFactory
         private TcaSchemaFactory $tcaSchemaFactory,
         private MappingUtility $mappingUtility,
         private FieldMapper $fieldMapper,
+        private InlineRelationResolver $inlineRelationResolver,
     ) {}
 
     /**
@@ -161,12 +162,15 @@ final readonly class SyncRecordFactory
         }
         // Create a relation to the parent record for 1:n relations
         $parentRelation = $fieldRelation->toField() ? new SyncField($fieldRelation->toField(), $parentId) : null;
+        // An existing parent can link records the source no longer returns
+        $inlineRelation = null;
+        if ($parentRelation !== null && is_int($parentId) && $parentId > 0
+            && $this->inlineRelationResolver->isForeignFieldRelation($fieldMapping->tableName, $fieldMapping->fieldName)
+        ) {
+            $inlineRelation = new ExistingInlineRelation($fieldMapping->tableName, $parentId, $fieldMapping->fieldName, $subMapping);
+        }
         if ($sourceValue instanceof EntityInterface) {
-            $relatedRecord = $this->createRecord($sourceValue, $config, $subMapping, $availableVariables, $insertUpdateIds, $parentRelation);
-            return new SyncRelatedRecords(
-                $fieldMapping->fieldName,
-                $relatedRecord ? [$relatedRecord] : []
-            );
+            $sourceValue = [$sourceValue];
         }
         $relatedRecords = [];
         foreach ($sourceValue as $item) {
@@ -194,7 +198,7 @@ final readonly class SyncRecordFactory
                 }
             }
         }
-        return new SyncRelatedRecords($fieldMapping->fieldName, $relatedRecords);
+        return new SyncRelatedRecords($fieldMapping->fieldName, $relatedRecords, $inlineRelation);
     }
 
     private function isRelationField(FieldMapping $fieldMapping): bool

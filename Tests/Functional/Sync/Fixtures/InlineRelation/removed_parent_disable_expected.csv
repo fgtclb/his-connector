@@ -1,0 +1,15 @@
+"fe_users"
+,"uid","pid","hisconnector_identifier","test_sync_records","deleted","disable"
+,1,1,"contactDetails-456",1,0,0
+,2,1,"contactDetails-457",4,0,1
+,3,1,\NULL,1,0,0
+"test_sync_record"
+,"uid","pid","parentid","parentrecord","parenttable","hisconnector_identifier","children","skip_sync","hidden","deleted"
+,1,1,1,0,"","emailAddress-1",0,0,0,0
+,2,1,2,0,"","emailAddress-2",1,0,1,0
+,3,1,2,0,"",\NULL,0,0,0,0
+,4,1,2,0,"","",0,0,0,0
+,5,1,2,0,"","emailAddress-5",0,1,0,0
+,6,1,0,2,"test_sync_record","emailAddress-6",0,0,1,0
+,7,1,0,2,"tx_other","emailAddress-7",0,0,0,0
+,8,1,3,0,"","emailAddress-8",0,0,0,0

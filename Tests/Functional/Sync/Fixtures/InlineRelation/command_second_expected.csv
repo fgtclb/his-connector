@@ -1,0 +1,11 @@
+"fe_users"
+,"uid","pid","first_name","hisconnector_identifier","test_sync_records","deleted","disable"
+,1,1,"initial first name","person-456",4,0,0
+,2,1,"Updated","person-457",1,0,0
+"test_sync_record"
+,"uid","pid","parentid","hisconnector_identifier","skip_sync","hidden","deleted"
+,1,1,1,"personFunction-1",0,0,0
+,2,1,2,"personFunction-2",0,0,0
+,3,1,1,"",0,0,0
+,4,1,1,\NULL,0,0,0
+,5,1,1,"personFunction-3",1,0,0

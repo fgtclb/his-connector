@@ -1,0 +1,21 @@
+source:
+  repository: personRepository
+  fetch: 'findByRolesForLanguage([1], "de")'
+storagePage: 1
+syncStrategy: removeDeleted
+mapping:
+  -
+    entityClassName: FGTCLB\HisClientFacade\Model\Person
+    tableName: fe_users
+    fields:
+      first_name:
+        sourceField: person.firstname
+      test_sync_records:
+        sourceField: person.functions
+  -
+    entityClassName: FGTCLB\HisClientFacade\Model\PersonFunction
+    tableName: test_sync_record
+    skipField: skip_sync
+    fields:
+      title:
+        sourceField: personFunction.identifier

@@ -56,9 +56,13 @@ final readonly class DataSynchronizer
 
     /**
      * @param SyncRecord[] $syncedRecords
+     * @param bool $complete Whether all records of the source have been processed without
+     *                       errors, which is not the case for runs limited by offset or limit
      */
-    public function performPostProcessing(array $syncedRecords, SyncConfiguration $config): void
+    public function performPostProcessing(array $syncedRecords, SyncConfiguration $config, bool $complete = true): AfterSyncRecordsProcessedEvent
     {
-        $this->eventDispatcher->dispatch(new AfterSyncRecordsProcessedEvent($syncedRecords, $config));
+        $event = new AfterSyncRecordsProcessedEvent($syncedRecords, $config, $complete);
+        $this->eventDispatcher->dispatch($event);
+        return $event;
     }
 }

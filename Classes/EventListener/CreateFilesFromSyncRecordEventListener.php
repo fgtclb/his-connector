@@ -43,7 +43,7 @@ final readonly class CreateFilesFromSyncRecordEventListener
             if ($field instanceof SyncRelatedRecords) {
                 // Check subrecords for possible file references
                 $relatedRecords = array_map($this->createOrUpdateFiles(...), $field->getValue());
-                $field = new SyncRelatedRecords($field->getName(), $relatedRecords);
+                $field = $field->withRecords($relatedRecords);
             } elseif ($field instanceof SyncRelatedFiles) {
                 // Create or update files
                 $relatedFiles = array_map(
