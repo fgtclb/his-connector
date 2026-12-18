@@ -4,7 +4,7 @@
 $EM_CONF[$_EXTKEY] = [
     'title' => 'TESTS: SOAP client',
     'description' => '',
-    'version' => '1.0.1',
+    'version' => '1.0.2',
     'category' => 'plugin',
     'state' => 'beta',
     'author' => '',
