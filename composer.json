@@ -73,7 +73,7 @@
         "typo3/cms": {
             "extension-key": "his_connector",
             "web-dir": ".Build/Web",
-            "version": "1.0.1-dev",
+            "version": "1.0.1",
             "Package": {
                 "providesPackages": {
                     "wsdltophp/packagebase": "contrib/Libraries"
